@@ -29,7 +29,6 @@ import {
   type GroceryList,
   type GroceryStatus,
 } from "@/lib/grocery/list";
-import { ProduceSticker } from "./produce-sticker";
 
 type Tab = {
   weekStart: string;
@@ -133,9 +132,6 @@ function Row({
               >
                 {item.amount}
               </span>
-            )}
-            {sharedCount(item) > 1 && (
-              <ProduceSticker name={`×${sharedCount(item)}`} colorOf={item.name} className="self-center no-underline text-[12px]" />
             )}
           </span>
           <Tags item={item} muted={checked} />

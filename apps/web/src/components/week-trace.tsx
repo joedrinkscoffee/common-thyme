@@ -64,7 +64,6 @@ export function WeekTrace({
             <ProduceStickerButton
               key={s.name}
               name={s.name}
-              note={`×${s.n}`}
               aria-pressed={active === s.name}
               title={active === s.name ? "Show all meals" : `Show the meals that use ${s.name}`}
               onClick={() => setPicked(active === s.name ? null : s.name)}
