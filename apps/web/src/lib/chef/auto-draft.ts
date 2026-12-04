@@ -56,7 +56,7 @@ export function draftMessage(draft: DraftSummary, today: string): string {
     const what = busy.map((c) => `${dayName(c.date)} (${c.titles[0].replace(/ at .*$/, "")})`);
     parts.push(`${what.join(" and ")} ${busy.length === 1 ? "gets" : "get"} a dinner of 30 minutes or less.`);
   }
-  if (draft.kidNights) parts.push(`The kids share ${draft.kidNights}, like last week.`);
+  if (draft.kidNights) parts.push(`The kids share ${draft.kidNights}, as usual.`);
   parts.push("Anything in particular this week? A craving, a busy night, people over?");
   return parts.join(" ");
 }
@@ -98,7 +98,9 @@ export async function ensureDrafts(opts: {
     const away = new Set(session.calendarIn(weekStart).filter((c) => c.kind === "away").map((c) => c.date));
     const nights = defaultNights(weekStart, settings.dinnersPerWeek).filter((d) => d >= today && !taken.has(d) && !away.has(d));
     if (!nights.length) continue;
-    const result = await session.planWeekTool({ week_start: weekStart, nights, kid_nights: kids });
+    // Like last week; a household's first week uses the number they gave Chef at setup.
+    const kidNights = lastWeek.length ? kids : settings.kidsMealsPerWeek;
+    const result = await session.planWeekTool({ week_start: weekStart, nights, kid_nights: kidNights });
     if (!result.ok || !session.lastDraft) continue;
     out.push({
       weekStart,

@@ -76,7 +76,7 @@ async function Notes({ sampleCalendar }: { sampleCalendar: boolean }) {
     const link = nights === null ? null : await calendarLink(db, viewer.household.id);
     calendar = { linked: !!link, error: link?.lastError ?? null, nights: (nights ?? []).slice(0, 8) };
   }
-  const planning: PlanningInput = { mealsPerWeek: s.dinnersPerWeek, baseServings: s.baseServings, kidsExtraServings: s.kidsExtraServings, noRepeatWeeks: s.noRepeatWeeks };
+  const planning: PlanningInput = { mealsPerWeek: s.dinnersPerWeek, baseServings: s.baseServings, kidsExtraServings: s.kidsExtraServings, noRepeatWeeks: s.noRepeatWeeks, mealTypes: s.mealTypes, kidsMealsPerWeek: s.kidsMealsPerWeek };
   return (
     <div className="grid gap-5 md:grid-cols-2">
       <HowChefPlans initial={planning} sample={sample} />

@@ -94,7 +94,7 @@ export function buildBrief(opts: {
 
   if (opts.recipeCount === 0) {
     return {
-      paragraphs: [[greeting(opts.hour, opts.firstName), " Once there are some recipes in, I can plan your week. Paste me a link to get started."]],
+      paragraphs: [[greeting(opts.hour, opts.firstName), " Once there are some recipes in, I can plan your week. The fastest way in is your browser bookmarks: Add recipes takes a whole folder at once. Or paste me a link."]],
       checkIn: null,
       suggestions: ["Add a recipe from a link"],
     };

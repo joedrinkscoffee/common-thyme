@@ -11,6 +11,9 @@ import type { ChefTurnResponse, HomeMessage } from "@/lib/chef/home";
 import { checkInDinner } from "@/app/chef-actions";
 import type { CheckInAction } from "@/lib/chef/check-in";
 import { photoForClaude } from "@/lib/shrink-photo";
+import { AddRecipesCard, PartnerWelcome, useSetup } from "./chef-onboarding";
+import type { Onboarding } from "@/lib/onboarding-server";
+import { markWelcomed } from "@/app/onboarding-actions";
 
 /** The chat box grows with the text up to this height (about 7 lines), then scrolls. */
 const INPUT_MAX_HEIGHT = 196;
@@ -86,6 +89,7 @@ export function ChefChat({
   today,
   partnerSlot = null,
   sample = false,
+  onboarding = null,
 }: {
   brief: Brief;
   initialMessages: HomeMessage[];
@@ -96,6 +100,8 @@ export function ChefChat({
   today: string;
   partnerSlot?: ReactNode;
   sample?: boolean;
+  /** First-time setup (a new household) or a partner's welcome. */
+  onboarding?: Onboarding;
 }) {
   const router = useRouter();
   const [messages, setMessages] = useState(initialMessages);
@@ -108,6 +114,10 @@ export function ChefChat({
   const fileInput = useRef<HTMLInputElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const setup = useSetup({ sample, firstName });
+  const settingUp = onboarding?.kind === "setup";
+  const [welcomeDone, setWelcomeDone] = useState(false);
+  const welcome = onboarding?.kind === "welcome" && !welcomeDone ? onboarding.welcome : null;
 
   // Grow the chat box to fit what's typed, up to INPUT_MAX_HEIGHT, then scroll inside it.
   useLayoutEffect(() => {
@@ -128,8 +138,14 @@ export function ChefChat({
   useEffect(() => {
     // The panel has a fixed height and the conversation scrolls inside it: keep the newest message in view.
     const el = log.current;
-    if (el && (messages.length || thinking)) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [messages.length, thinking]);
+    if (el && !settingUp && (messages.length || thinking)) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  }, [messages.length, thinking, settingUp]);
+  // Setup grows the conversation one question at a time: follow it, but open on Chef's hello.
+  const firstStatus = useRef(setup.status);
+  useEffect(() => {
+    const el = log.current;
+    if (el && settingUp && setup.status !== firstStatus.current) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  }, [settingUp, setup.status]);
 
   const busy = thinking || checkInBusy;
   const last = messages.at(-1);
@@ -145,6 +161,15 @@ export function ChefChat({
   async function send(text: string, withPhoto: Photo | null = photo) {
     const clean = text.trim();
     if ((!clean && !withPhoto) || busy) return;
+    if (settingUp && setup.asking && clean && !withPhoto) {
+      setDraft("");
+      setup.typed(clean);
+      return;
+    }
+    if (welcome) {
+      setWelcomeDone(true);
+      if (!sample) void markWelcomed();
+    }
     setError(null);
     setDraft("");
     setPhoto(null);
@@ -200,11 +225,15 @@ export function ChefChat({
         <ChefAvatar size={44} />
         <div>
           <div className="font-brand text-xl font-normal leading-tight">Chef</div>
-          <div className="text-[13px] text-muted">{statusLabel}</div>
+          <div className="text-[13px] text-muted">{settingUp ? setup.status : statusLabel}</div>
         </div>
       </header>
 
       <div ref={log} role="log" aria-live="polite" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+        {settingUp ? (
+          setup.thread
+        ) : (
+          <>
         {/* Chef's note about the week, pinned at the top of the conversation and dated like a stamp. */}
         <div className="relative flex flex-col gap-3.5 rounded-[20px] bg-cream px-4 pb-4 pt-9 text-[17px] leading-relaxed sm:px-5">
           <span className="ink-stamp absolute right-4 top-3 rotate-[5deg] text-tomato/85">
@@ -247,6 +276,7 @@ export function ChefChat({
                 </div>
               )}
               {m.grocery && <GroceryLink weekStart={m.grocery} />}
+              {m.addRecipes && <AddRecipesCard />}
               {m.changes.length > 0 && (
                 <ul aria-label="What Chef changed" className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0">
                   {m.changes.map((c, j) => (
@@ -300,6 +330,11 @@ export function ChefChat({
           </div>
         )}
 
+        {/* A partner's first visit: the newest thing in the chat. */}
+        {welcome && <PartnerWelcome welcome={welcome} firstName={firstName} sample={sample} onDone={() => setWelcomeDone(true)} />}
+          </>
+        )}
+
         {thinking && (
           <p className="m-0 self-start rounded-[18px] rounded-bl-[4px] bg-sand px-4 py-2.5 text-muted" aria-label="Chef is thinking">
             <span className="inline-flex gap-1" aria-hidden="true">
@@ -317,7 +352,7 @@ export function ChefChat({
       </div>
 
       <footer className="flex-none border-t-2 border-line bg-cream/60 px-4 pb-4 pt-3 sm:px-5">
-        {!openChoice && (
+        {!openChoice && !settingUp && (
           <div className="mb-3 flex flex-wrap gap-2" aria-label="Suggestions">
             {brief.suggestions.map((s) => (
               <button
@@ -392,7 +427,7 @@ export function ChefChat({
               }
             }}
             enterKeyHint="send"
-            placeholder={photo ? "What's this? (optional)" : "Tell Chef what's going on this week…"}
+            placeholder={photo ? "What's this? (optional)" : settingUp ? setup.placeholder : welcome ? "Tell Chef about you, like “I don't eat olives”" : "Tell Chef what's going on this week…"}
             maxLength={4000}
             style={{ maxHeight: INPUT_MAX_HEIGHT }}
             className="block min-h-[52px] min-w-0 flex-1 resize-none overflow-y-hidden rounded-[26px] border-2 border-crust bg-paper px-5 py-3 text-base leading-6 focus:border-ink"

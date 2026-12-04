@@ -35,7 +35,7 @@ type MessageRow = {
   role: "chef" | "user";
   author_id: string | null;
   body: string;
-  payload: { choice?: Choice; changes?: string[]; undo?: string; grocery?: string | null } | null;
+  payload: { choice?: Choice; changes?: string[]; undo?: string; grocery?: string | null; addRecipes?: boolean } | null;
   created_at: string;
 };
 
@@ -60,6 +60,7 @@ export async function loadMessages(db: SupabaseClient, householdId: string, opts
     changes: r.payload?.changes ?? [],
     undo: r.payload?.undo ?? null,
     grocery: r.payload?.grocery ?? null,
+    addRecipes: r.payload?.addRecipes === true,
     at: r.created_at,
   }));
 }
