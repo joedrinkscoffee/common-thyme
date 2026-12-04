@@ -302,7 +302,7 @@ export function RecipeAdder() {
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="rounded-[22px] border-2 border-ink bg-paper p-4 sm:p-6">
+      <section id="links" className="scroll-mt-4 rounded-[22px] border-2 border-ink bg-paper p-4 sm:p-6">
         <h2 className="m-0 font-display text-xl font-extrabold">From links</h2>
         <p className="mb-3 mt-1 text-sm leading-relaxed text-muted">
           Paste one link or a whole list: from your bookmarks, Pinterest pins, notes or texts. Chef reads each page and copies the recipe and its photo.
@@ -321,7 +321,8 @@ export function RecipeAdder() {
           </p>
         )}
 
-        <div className="mt-4 border-t-2 border-dash pt-4">
+        {/* Chef's setup links here: the bookmarks upload gets a lemon highlight when it's the target. */}
+        <div id="bookmarks" className="mt-4 scroll-mt-4 rounded-2xl border-t-2 border-dash pt-4 target:-mx-2 target:border-t-0 target:bg-lemon/40 target:px-2 target:pb-3 target:outline target:outline-[3px] target:outline-lemon">
           <label className="inline-flex min-h-11 cursor-pointer items-center rounded-full border-2 border-ink bg-paper px-4 text-sm font-bold transition-colors hover:bg-lemon">
             {bookmarkFile ? "Choose a different bookmarks file" : "Upload a bookmarks file"}
             <input type="file" accept=".html,.htm,text/html" className="sr-only" onChange={(e) => onBookmarks(e.target.files?.[0])} />
@@ -351,7 +352,7 @@ export function RecipeAdder() {
         </div>
       </section>
 
-      <section className="rounded-[22px] border-2 border-ink bg-paper p-4 sm:p-6">
+      <section id="photos" className="scroll-mt-4 rounded-[22px] border-2 border-ink bg-paper p-4 sm:p-6">
         <h2 className="m-0 font-display text-xl font-extrabold">From photos</h2>
         <p className="mb-3 mt-1 text-sm leading-relaxed text-muted">
           Screenshots from Instagram or TikTok, cookbook pages, recipe cards. One recipe per photo. If a photo doesn&apos;t show the finished dish, you can add one after.

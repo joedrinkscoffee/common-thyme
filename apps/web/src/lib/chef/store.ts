@@ -48,6 +48,10 @@ export type HouseholdSettings = {
   baseServings: number;
   kidsExtraServings: number;
   noRepeatWeeks: number;
+  /** Which meals the household usually plans. Chef drafts dinners on its own; the others when asked. */
+  mealTypes: MealType[];
+  /** How many of the week's meals usually work for the kids too, when there's no last week to go by. */
+  kidsMealsPerWeek: number;
 };
 
 export type RecipeFacts = {
@@ -127,4 +131,6 @@ export const DEFAULT_SETTINGS: HouseholdSettings = {
   baseServings: 2,
   kidsExtraServings: 2,
   noRepeatWeeks: 3,
+  mealTypes: ["dinner"],
+  kidsMealsPerWeek: 0,
 };

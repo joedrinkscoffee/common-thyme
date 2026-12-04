@@ -18,6 +18,8 @@ export type HomeMessage = {
   undo?: string | null;
   /** The week whose grocery list this message links to. */
   grocery?: string | null;
+  /** Chef's hand-off to Add recipes: shows the bookmarks card under the message. */
+  addRecipes?: boolean;
   at: string;
 };
 

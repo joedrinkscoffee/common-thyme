@@ -13,6 +13,7 @@ import { extraKey, type GroceryLine, type GroceryMark, type GroceryStatus } from
 import type { Aisle } from "@/lib/grocery/aisles";
 import {
   DEFAULT_SETTINGS,
+  isMealType,
   type ChefNote,
   type ChefStore,
   type CreateRecipeResult,
@@ -66,18 +67,26 @@ export class SupabaseChefStore implements ChefStore {
   ) {}
 
   async settings() {
-    const { data } = await this.db
+    const cols = "timezone, dinners_per_week, base_servings, kids_extra_servings, no_repeat_weeks";
+    const full = await this.db
       .from("household_settings")
-      .select("timezone, dinners_per_week, base_servings, kids_extra_servings, no_repeat_weeks")
+      .select(`${cols}, meal_types, kids_meals_per_week`)
       .eq("household_id", this.householdId)
       .maybeSingle();
+    let data = full.data;
+    // Before the onboarding migration runs, the newer columns aren't there yet.
+    if (full.error) ({ data } = await this.db.from("household_settings").select(cols).eq("household_id", this.householdId).maybeSingle());
     if (!data) return DEFAULT_SETTINGS;
+    const row = data as typeof data & { meal_types?: unknown; kids_meals_per_week?: number };
+    const mealTypes = Array.isArray(row.meal_types) ? row.meal_types.filter(isMealType) : [];
     return {
-      timezone: data.timezone,
-      dinnersPerWeek: data.dinners_per_week,
-      baseServings: data.base_servings,
-      kidsExtraServings: data.kids_extra_servings,
-      noRepeatWeeks: data.no_repeat_weeks,
+      timezone: row.timezone,
+      dinnersPerWeek: row.dinners_per_week,
+      baseServings: row.base_servings,
+      kidsExtraServings: row.kids_extra_servings,
+      noRepeatWeeks: row.no_repeat_weeks,
+      mealTypes: mealTypes.length ? mealTypes : DEFAULT_SETTINGS.mealTypes,
+      kidsMealsPerWeek: row.kids_meals_per_week ?? DEFAULT_SETTINGS.kidsMealsPerWeek,
     };
   }
 

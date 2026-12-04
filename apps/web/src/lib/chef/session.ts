@@ -139,6 +139,7 @@ export class ChefSession {
       `Today is ${dayName(this.today)}, ${this.today}.`,
       `Season: ${seasonText(monthOfWeek(weekStartOf(this.today)))}`,
       `Settings: ${this.settings.dinnersPerWeek} dinners a week usually; ${this.settings.baseServings} servings, +${this.settings.kidsExtraServings} when shared with the kids; avoid repeating a recipe within ${this.settings.noRepeatWeeks} weeks.`,
+      `Meals they usually plan: ${this.settings.mealTypes.join(", ")}. Usually ${this.settings.kidsMealsPerWeek} of the week's meals ${this.settings.kidsMealsPerWeek === 1 ? "is" : "are"} shared with the kids.`,
       `Partner has ${partnerJoined ? "joined" : "not joined yet"}.`,
       "",
     ];
@@ -249,7 +250,8 @@ export class ChefSession {
     );
     const staying = existing.filter((d) => !replaced.includes(d));
 
-    const kidDefault = existing.filter((d) => d.sharedWithKids && d.status === "planned").length;
+    // Keep the week's kids count; a week with none yet starts from the household's usual number.
+    const kidDefault = existing.filter((d) => d.sharedWithKids && d.status === "planned").length || this.settings.kidsMealsPerWeek;
     const kidNights = typeof input.kid_nights === "number" ? Math.max(0, Math.round(input.kid_nights)) : kidDefault;
 
     const keepRefs = Array.isArray(input.keep) ? input.keep : [];

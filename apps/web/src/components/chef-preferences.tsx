@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { addPreference, forgetPreference, savePlanning, type PlanningInput, type Result } from "@/app/what-chef-knows/actions";
 import { SettingsCard } from "@/components/settings-card";
+import { MEAL_TYPES } from "@/lib/chef/store";
+import { mealLabel } from "@/lib/onboarding";
 
 export type Preference = { id: string; body: string };
 
@@ -53,8 +55,38 @@ export function HowChefPlans({ initial, sample }: { initial: PlanningInput; samp
           });
         }}
       >
-        <Stepper label="Meals a week" hint="Usually weeknight dinners" value={v.mealsPerWeek} min={1} max={7} onChange={(n) => set({ mealsPerWeek: n })} />
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-sand px-4 py-3">
+          <p className="m-0 font-semibold">Meals to plan</p>
+          <div role="group" aria-label="Meals to plan" className="flex flex-wrap gap-1.5">
+            {MEAL_TYPES.map((m) => {
+              const on = v.mealTypes.includes(m);
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={on && v.mealTypes.length === 1}
+                  onClick={() => set({ mealTypes: MEAL_TYPES.filter((x) => (x === m ? !on : v.mealTypes.includes(x))) })}
+                  className={`min-h-11 rounded-full border-2 border-ink px-4 text-sm font-bold transition-colors hover:bg-lemon disabled:cursor-default ${on ? "bg-lemon" : "bg-paper"}`}
+                >
+                  {on ? "✓ " : ""}
+                  {mealLabel(m)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <Stepper label="Meals a week" hint="Chef drafts dinners on its own; ask for lunches or breakfasts" value={v.mealsPerWeek} min={1} max={7} onChange={(n) => set({ mealsPerWeek: n, kidsMealsPerWeek: Math.min(v.kidsMealsPerWeek, n) })} />
         <Stepper label="Servings per meal" value={v.baseServings} min={1} max={12} onChange={(n) => set({ baseServings: n })} />
+        <Stepper
+          label="Shared with the kids"
+          hint="How many of the week's meals usually work for the kids too"
+          value={v.kidsMealsPerWeek}
+          min={0}
+          max={v.mealsPerWeek}
+          onChange={(n) => set({ kidsMealsPerWeek: n })}
+          unit={(n) => (n === 0 ? "None" : String(n))}
+        />
         <Stepper
           label="Extra when shared with kids"
           hint="Added to meals you share with the kids"

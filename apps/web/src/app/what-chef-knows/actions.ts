@@ -5,6 +5,7 @@ import { getViewer } from "@/lib/household";
 import { householdStore } from "@/lib/chef/server";
 import { fetchCalendar, normalizeCalendarUrl, parseEvents } from "@/lib/chef/calendar";
 import { createClient } from "@/lib/supabase/server";
+import { MEAL_TYPES, isMealType, type MealType } from "@/lib/chef/store";
 
 export async function forgetNote(noteId: string): Promise<void> {
   const viewer = await getViewer();
@@ -60,7 +61,14 @@ async function householdDb() {
   return { fail: null, viewer, household: viewer.household, db: await createClient() };
 }
 
-export type PlanningInput = { mealsPerWeek: number; baseServings: number; kidsExtraServings: number; noRepeatWeeks: number };
+export type PlanningInput = {
+  mealsPerWeek: number;
+  baseServings: number;
+  kidsExtraServings: number;
+  noRepeatWeeks: number;
+  mealTypes: MealType[];
+  kidsMealsPerWeek: number;
+};
 
 const inRange = (n: unknown, lo: number, hi: number) => typeof n === "number" && Number.isInteger(n) && n >= lo && n <= hi;
 
@@ -68,8 +76,11 @@ const inRange = (n: unknown, lo: number, hi: number) => typeof n === "number" &&
 export async function savePlanning(input: PlanningInput): Promise<Result> {
   const m = await householdDb();
   if (m.fail) return m.fail;
-  if (!inRange(input?.mealsPerWeek, 1, 7) || !inRange(input.baseServings, 1, 12) || !inRange(input.kidsExtraServings, 0, 12) || !inRange(input.noRepeatWeeks, 0, 12)) {
+  if (!inRange(input?.mealsPerWeek, 1, 7) || !inRange(input.baseServings, 1, 12) || !inRange(input.kidsExtraServings, 0, 12) || !inRange(input.noRepeatWeeks, 0, 12) || !inRange(input.kidsMealsPerWeek, 0, 7)) {
     return { ok: false, error: "One of those values is out of range." };
+  }
+  if (!Array.isArray(input.mealTypes) || !input.mealTypes.length || !input.mealTypes.every(isMealType)) {
+    return { ok: false, error: "Pick at least one meal." };
   }
   const { error } = await m.db
     .from("household_settings")
@@ -78,6 +89,8 @@ export async function savePlanning(input: PlanningInput): Promise<Result> {
       base_servings: input.baseServings,
       kids_extra_servings: input.kidsExtraServings,
       no_repeat_weeks: input.noRepeatWeeks,
+      meal_types: MEAL_TYPES.filter((t) => input.mealTypes.includes(t)),
+      kids_meals_per_week: Math.min(input.kidsMealsPerWeek, input.mealsPerWeek),
       updated_at: new Date().toISOString(),
     })
     .eq("household_id", m.household.id);
