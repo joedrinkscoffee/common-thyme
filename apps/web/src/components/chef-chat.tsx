@@ -24,7 +24,7 @@ function Paragraph({ segments }: { segments: Segment[] }) {
       {segments.map((s, i) => {
         if (typeof s === "string") return <span key={i}>{s}</span>;
         if ("bold" in s) return <strong key={i}>{s.bold}</strong>;
-        return <ProduceSticker key={i} name={s.sticker} note={`×${s.count}`} className="mx-0.5 text-[15px]" />;
+        return <ProduceSticker key={i} name={s.sticker} className="mx-0.5 text-[15px]" />;
       })}
     </p>
   );

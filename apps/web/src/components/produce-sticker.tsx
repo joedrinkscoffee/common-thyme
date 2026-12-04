@@ -12,7 +12,8 @@ export function stickerColor(name: string): string {
 
 /**
  * The oval label you peel off fruit, marking an ingredient that carries across
- * more than one meal. `note` is the small text after the name ("×2", "also Fri").
+ * more than one meal. `note` is optional small text after the name. There is no
+ * "×2" meal count: it read like a quantity to buy.
  */
 export function ProduceSticker({
   name,
