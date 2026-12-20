@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { dayName, shortDate } from "@/lib/chef/dates";
@@ -8,7 +8,8 @@ import { ChefAvatar } from "./chef-avatar";
 import { ProduceSticker } from "./produce-sticker";
 import type { Brief, Segment } from "@/lib/chef/brief";
 import type { ChefTurnResponse, HomeMessage } from "@/lib/chef/home";
-import { checkInDinner } from "@/app/chef-actions";
+import { checkInDinner, loadEarlierMessages } from "@/app/chef-actions";
+import { startsConversation } from "@/lib/chef/conversation";
 import type { CheckInAction } from "@/lib/chef/check-in";
 import { photoForClaude } from "@/lib/shrink-photo";
 import { AddRecipesCard, PartnerWelcome, useSetup } from "./chef-onboarding";
@@ -69,6 +70,24 @@ function GroceryLink({ weekStart }: { weekStart: string }) {
   );
 }
 
+/** A message's calendar day in the viewer's time zone, as "YYYY-MM-DD". */
+function localDay(at: string): string {
+  const d = new Date(at);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Where an earlier conversation starts: its day, quiet and centered. */
+function ConversationDivider({ at }: { at: string }) {
+  const day = localDay(at);
+  return (
+    <div className="flex items-center gap-3 text-[12px] font-bold uppercase tracking-wide text-muted" role="separator">
+      <span className="h-px flex-1 bg-line" aria-hidden="true" />
+      {dayName(day, "short")} · {shortDate(day)}
+      <span className="h-px flex-1 bg-line" aria-hidden="true" />
+    </div>
+  );
+}
+
 // Suggestions are quiet (a soft edge); answers to Chef's questions keep the ink border.
 const chip =
   "min-h-9 rounded-full border-[1.5px] border-ink/30 bg-paper px-3.5 text-sm font-semibold transition-colors hover:border-ink hover:bg-lemon disabled:cursor-wait disabled:opacity-60";
@@ -83,6 +102,10 @@ const bigChip =
 export function ChefChat({
   brief,
   initialMessages,
+  hasEarlier = false,
+  startShown = true,
+  earlierBefore,
+  sampleEarlier = [],
   connected,
   firstName,
   statusLabel,
@@ -92,7 +115,16 @@ export function ChefChat({
   onboarding = null,
 }: {
   brief: Brief;
+  /** The conversation going on now (empty after a quiet stretch). */
   initialMessages: HomeMessage[];
+  /** Saved messages older than these exist. */
+  hasEarlier?: boolean;
+  /** The first message given starts the current conversation. */
+  startShown?: boolean;
+  /** Where loading earlier messages starts. */
+  earlierBefore?: string;
+  /** The sample page's earlier conversations. */
+  sampleEarlier?: HomeMessage[];
   connected: boolean;
   firstName: string | null;
   statusLabel: string;
@@ -129,17 +161,111 @@ export function ChefChat({
     el.style.overflowY = el.scrollHeight + 4 > INPUT_MAX_HEIGHT ? "auto" : "hidden";
   }, [draft]);
 
+  // Earlier messages, loaded on request above the current conversation.
+  const [older, setOlder] = useState<HomeMessage[]>([]);
+  const [moreOlder, setMoreOlder] = useState(hasEarlier);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
+  const topSentinel = useRef<HTMLDivElement>(null);
+  /** Distance from the bottom to keep while older messages are added above. */
+  const keepFromBottom = useRef<number | null>(null);
+
   // A refresh (after a check-in or a change) brings the saved conversation from the server.
   const [loaded, setLoaded] = useState(initialMessages);
+  const [loadedBefore, setLoadedBefore] = useState(earlierBefore);
   if (loaded !== initialMessages) {
     setLoaded(initialMessages);
     setMessages(initialMessages);
+    if (loadedBefore !== earlierBefore) {
+      // A new conversation started since: begin the history again from it.
+      setLoadedBefore(earlierBefore);
+      setOlder([]);
+      setMoreOlder(hasEarlier);
+      setBrowsing(false);
+    }
   }
-  useEffect(() => {
-    // The panel has a fixed height and the conversation scrolls inside it: keep the newest message in view.
+
+  const all = older.length ? [...older, ...messages] : messages;
+  // Where the current conversation starts in `all`, which is where Chef's note sits.
+  let noteAt = older.length;
+  if (!startShown) {
+    noteAt = 0;
+    for (let i = all.length - 1; i > 0; i--) {
+      if (all[i].at && startsConversation(all[i - 1], all[i])) {
+        noteAt = i;
+        break;
+      }
+    }
+  }
+  const currentStartLoaded = startShown || noteAt > 0 || (!moreOlder && older.length > 0);
+  // Scrolling up loads more of a long conversation by itself; earlier conversations wait for a tap.
+  const autoLoad = moreOlder && (!currentStartLoaded || browsing);
+
+  async function loadOlder() {
+    if (loadingOlder || !moreOlder) return;
     const el = log.current;
-    if (el && !settingUp && (messages.length || thinking)) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [messages.length, thinking, settingUp]);
+    if (sample) {
+      if (el) keepFromBottom.current = el.scrollHeight - el.scrollTop;
+      setOlder(sampleEarlier);
+      setMoreOlder(false);
+      return;
+    }
+    const before = older[0]?.at || all.find((m) => m.at)?.at || earlierBefore;
+    if (!before) return;
+    setLoadingOlder(true);
+    try {
+      const result = await loadEarlierMessages(before);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      if (el) keepFromBottom.current = el.scrollHeight - el.scrollTop;
+      setOlder((o) => [...result.messages, ...o]);
+      setMoreOlder(result.more);
+    } catch {
+      setError("Couldn't load earlier messages. Check your connection?");
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
+
+  // The panel has a fixed height and the conversation scrolls inside it. Open on the newest
+  // message with no animation; follow new messages smoothly; hold still while older ones load above.
+  // The ref outlives the page being hidden and shown again, so coming back doesn't scroll.
+  const seen = useRef<{ last: string | undefined; thinking: boolean } | null>(null);
+  const noteRef = useRef<HTMLDivElement>(null);
+  const lastId = messages.at(-1)?.id;
+  useLayoutEffect(() => {
+    const el = log.current;
+    if (!el || settingUp) return;
+    if (keepFromBottom.current !== null) {
+      el.scrollTop = el.scrollHeight - keepFromBottom.current;
+      keepFromBottom.current = null;
+    }
+    const before = seen.current;
+    seen.current = { last: lastId, thinking };
+    if (!before) {
+      // A fresh conversation opens on the top of Chef's note; an ongoing one on its newest message.
+      const opener = noteRef.current;
+      el.scrollTop = !messages.length && opener ? el.scrollTop + opener.getBoundingClientRect().top - el.getBoundingClientRect().top - 20 : el.scrollHeight;
+    }
+    else if (before.last !== lastId || (thinking && !before.thinking)) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    // messages.length matters only on the first run, which reads it directly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastId, thinking, settingUp, older]);
+
+  // Load more as the top of the conversation comes into view.
+  useEffect(() => {
+    const el = topSentinel.current;
+    if (!el || !autoLoad) return;
+    const watch = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) void loadOlder();
+    }, { root: log.current, rootMargin: "200px 0px 0px 0px" });
+    watch.observe(el);
+    return () => watch.disconnect();
+    // loadOlder reads current state each render; re-observe when what it would load changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoLoad, older, loadingOlder]);
   // Setup grows the conversation one question at a time: follow it, but open on Chef's hello.
   const firstStatus = useRef(setup.status);
   useEffect(() => {
@@ -216,6 +342,76 @@ export function ChefChat({
     });
   }
 
+  // Chef's note about the week opens the current conversation, dated like a stamp.
+  const note = (
+    <div ref={noteRef} className="relative flex flex-col gap-3.5 rounded-[20px] bg-cream px-4 pb-4 pt-9 text-[17px] leading-relaxed sm:px-5">
+      <span className="ink-stamp absolute right-4 top-3 rotate-[5deg] text-tomato/85">
+        {dayName(today, "short")} · {shortDate(today)}
+      </span>
+      {brief.paragraphs.map((p, i) => (
+        <Paragraph key={i} segments={p} />
+      ))}
+      {brief.grocery && <GroceryLink weekStart={brief.grocery} />}
+      {partnerSlot}
+    </div>
+  );
+
+  function renderMessage(m: HomeMessage, isLast: boolean) {
+    if (m.role === "user") {
+      const partner = m.author && firstName && m.author !== firstName;
+      return (
+        <div key={m.id} className="flex max-w-[85%] flex-col items-end self-end">
+          {partner && <span className="mb-1 text-xs font-semibold text-muted">{m.author}</span>}
+          <p className="m-0 whitespace-pre-wrap rounded-[18px] rounded-br-[4px] bg-ink px-4 py-2.5 text-cream">{m.body}</p>
+        </div>
+      );
+    }
+    return (
+      <div key={m.id} className="flex max-w-[92%] flex-col items-start gap-2 self-start">
+        {(m.body || m.choice) && (
+          <div className="rounded-[18px] rounded-bl-[4px] bg-sand px-4 py-3 leading-relaxed">
+            {m.body && <ChefText text={m.body} />}
+            {m.choice && (!m.body || !m.body.includes(m.choice.question)) && (
+              <p className={`m-0 font-display text-lg font-extrabold leading-tight ${m.body ? "mt-2" : ""}`}>{m.choice.question}</p>
+            )}
+            {m.choice && isLast && !thinking && (
+              <div role="group" aria-label={m.choice.question} className="mt-3 flex flex-wrap gap-2">
+                {m.choice.choices.map((c) => (
+                  <button key={c} type="button" disabled={busy} onClick={() => void send(c, null)} className={bigChip}>
+                    {c}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {m.grocery && <GroceryLink weekStart={m.grocery} />}
+        {m.addRecipes && <AddRecipesCard />}
+        {m.changes.length > 0 && (
+          <ul aria-label="What Chef changed" className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0">
+            {m.changes.map((c, j) => (
+              <li key={j} className="rounded-full border-[1.5px] border-ink bg-caper px-2.5 py-0.5 text-[12px] font-bold">
+                ✓ {c}
+              </li>
+            ))}
+            {m.undo && isLast && (
+              <li>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => answerCheckIn("undo", m.undo ?? undefined)}
+                  className="rounded-full border-[1.5px] border-ink bg-paper px-2.5 py-0.5 text-[12px] font-bold transition-colors hover:bg-lemon disabled:opacity-60"
+                >
+                  Undo
+                </button>
+              </li>
+            )}
+          </ul>
+        )}
+      </div>
+    );
+  }
+
   return (
     <section
       aria-label="Chat with Chef"
@@ -234,73 +430,39 @@ export function ChefChat({
           setup.thread
         ) : (
           <>
-        {/* Chef's note about the week, pinned at the top of the conversation and dated like a stamp. */}
-        <div className="relative flex flex-col gap-3.5 rounded-[20px] bg-cream px-4 pb-4 pt-9 text-[17px] leading-relaxed sm:px-5">
-          <span className="ink-stamp absolute right-4 top-3 rotate-[5deg] text-tomato/85">
-            {dayName(today, "short")} · {shortDate(today)}
-          </span>
-          {brief.paragraphs.map((p, i) => (
-            <Paragraph key={i} segments={p} />
-          ))}
-          {partnerSlot}
-        </div>
+        {(moreOlder || loadingOlder) && (
+          <div ref={topSentinel} className="flex justify-center">
+            {loadingOlder ? (
+              <span className="text-[13px] font-semibold text-muted">Loading earlier messages…</span>
+            ) : autoLoad ? (
+              <span className="h-px" aria-hidden="true" />
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setBrowsing(true);
+                  void loadOlder();
+                }}
+                className="rounded-full border-[1.5px] border-ink/30 bg-paper px-3.5 py-1 text-[13px] font-semibold text-muted transition-colors hover:border-ink hover:bg-lemon hover:text-ink"
+              >
+                Earlier conversations
+              </button>
+            )}
+          </div>
+        )}
 
-        {messages.map((m, i) => {
-          if (m.role === "user") {
-            const partner = m.author && firstName && m.author !== firstName;
-            return (
-              <div key={m.id} className="flex max-w-[85%] flex-col items-end self-end">
-                {partner && <span className="mb-1 text-xs font-semibold text-muted">{m.author}</span>}
-                <p className="m-0 whitespace-pre-wrap rounded-[18px] rounded-br-[4px] bg-ink px-4 py-2.5 text-cream">{m.body}</p>
-              </div>
-            );
-          }
-          const isLast = i === messages.length - 1;
+        {all.map((m, i) => {
+          const isCurrent = i >= noteAt;
+          const opensEarlier = !isCurrent && m.at && (i > 0 ? startsConversation(all[i - 1], m) : !moreOlder);
           return (
-            <div key={m.id} className="flex max-w-[92%] flex-col items-start gap-2 self-start">
-              {(m.body || m.choice) && (
-                <div className="rounded-[18px] rounded-bl-[4px] bg-sand px-4 py-3 leading-relaxed">
-                  {m.body && <ChefText text={m.body} />}
-                  {m.choice && (!m.body || !m.body.includes(m.choice.question)) && (
-                    <p className={`m-0 font-display text-lg font-extrabold leading-tight ${m.body ? "mt-2" : ""}`}>{m.choice.question}</p>
-                  )}
-                  {m.choice && isLast && !thinking && (
-                    <div role="group" aria-label={m.choice.question} className="mt-3 flex flex-wrap gap-2">
-                      {m.choice.choices.map((c) => (
-                        <button key={c} type="button" disabled={busy} onClick={() => void send(c, null)} className={bigChip}>
-                          {c}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-              {m.grocery && <GroceryLink weekStart={m.grocery} />}
-              {m.addRecipes && <AddRecipesCard />}
-              {m.changes.length > 0 && (
-                <ul aria-label="What Chef changed" className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0">
-                  {m.changes.map((c, j) => (
-                    <li key={j} className="rounded-full border-[1.5px] border-ink bg-caper px-2.5 py-0.5 text-[12px] font-bold">
-                      ✓ {c}
-                    </li>
-                  ))}
-                  {m.undo && isLast && (
-                    <li>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => answerCheckIn("undo", m.undo ?? undefined)}
-                        className="rounded-full border-[1.5px] border-ink bg-paper px-2.5 py-0.5 text-[12px] font-bold transition-colors hover:bg-lemon disabled:opacity-60"
-                      >
-                        Undo
-                      </button>
-                    </li>
-                  )}
-                </ul>
-              )}
-            </div>
+            <Fragment key={m.id}>
+              {i === noteAt && note}
+              {opensEarlier && <ConversationDivider at={m.at} />}
+              {renderMessage(m, i === all.length - 1 && i >= older.length)}
+            </Fragment>
           );
         })}
+        {noteAt >= all.length && note}
 
         {checkIn && !thinking && (
           <div className="max-w-[92%] self-start rounded-[18px] rounded-bl-[4px] bg-sand px-4 py-3.5">

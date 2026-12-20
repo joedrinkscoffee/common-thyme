@@ -6,6 +6,7 @@ import { addDays, hourIn, isIsoDate, todayIn, weekDates, weekStartOf } from "./d
 import { buildHome, type ChefHomeData, type HomeMessage } from "./home";
 import { MemoryStore } from "./memory-store";
 import { ensureDrafts } from "./auto-draft";
+import { chatOpening } from "./conversation";
 import { planWeek, type CatalogRecipe } from "./planner";
 import { sampleRecipes } from "../sample-recipes";
 
@@ -72,13 +73,18 @@ export async function sampleHome(dayParam?: string): Promise<ChefHomeData> {
     messages.push({ id: `auto-${d.weekStart}`, role: "chef", author: null, body: d.body, choice: d.choice, changes: d.changes, at: `${today}T15:00:00Z` });
   }
 
+  // A previewed day is seen at 6 PM New York time (23:00 UTC), like its greeting.
+  const now = isIsoDate(dayParam) ? Date.parse(`${today}T23:00:00Z`) : Date.now();
+  const opening = chatOpening(messages, false, now);
+  const shown = new Set(opening.messages.map((m) => m.id));
   return buildHome({
     store,
     today,
     hour: isIsoDate(dayParam) ? 18 : hourIn("America/New_York"),
     firstName: "Joe",
     connected: false,
-    messages,
+    opening,
+    earlier: messages.filter((m) => !shown.has(m.id)),
     photoUrls: async () => new Map(),
   });
 }
