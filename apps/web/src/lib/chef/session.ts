@@ -173,9 +173,10 @@ export class ChefSession {
     return d.find((x) => x.id === id) ?? null;
   }
 
-  private dateError(date: unknown, allowPast = false): string | null {
+  /** Earlier days of the current week are fair game, so the plan can be fixed to match what really happened. */
+  private dateError(date: unknown): string | null {
     if (!isIsoDate(date)) return "Dates look like 2026-11-24.";
-    if (!allowPast && date < this.today) return `${date} is in the past.`;
+    if (date < weekStartOf(this.today)) return `${date} is in the past, before this week; only this week's earlier days can be fixed.`;
     if (daysBetween(this.today, date) > 60) return "That's more than two months out; plan closer in.";
     return null;
   }
@@ -360,17 +361,22 @@ export class ChefSession {
     const meal: MealType = isMealType(input.meal) ? input.meal : "dinner";
     const there = await this.dinnerOn(date, meal);
     if (there) return { ok: false, text: `${date} ${meal} already has ${this.title(there.recipeId)} (${this.dinnerRefFor(there.id)}). Use change_dinner or move_dinner.` };
+    // A meal added to a day that's already gone is a record of what they ate, so it counts as cooked unless they say otherwise.
+    const cooked = typeof input.cooked === "boolean" ? input.cooked : date < this.today;
+    if (cooked && date > this.today) return { ok: false, text: "That day is still ahead, so it can't be cooked yet." };
     const kids = input.shared_with_kids === true;
     const plan = await this.planFor(date);
-    const d = await this.store.addDinner({ planId: plan.id, date, meal, recipeId: recipe.id, sharedWithKids: kids, servings: this.servings(kids) });
-    this.log(`Added ${recipe.title} ${meal === "dinner" ? "on" : `for ${meal}`} ${dayName(date)}`);
+    const added = await this.store.addDinner({ planId: plan.id, date, meal, recipeId: recipe.id, sharedWithKids: kids, servings: this.servings(kids) });
+    if (cooked) await this.store.updateDinner(added.id, { status: "cooked" });
+    const d: StoredDinner = cooked ? { ...added, status: "cooked" } : added;
+    this.log(`Added ${recipe.title} ${meal === "dinner" ? "on" : `for ${meal}`} ${dayName(date)}${cooked ? " as cooked" : ""}`);
     return { ok: true, text: `Added: ${this.describeDinner(d)}` };
   }
 
   async changeDinnerTool(input: Record<string, unknown>): Promise<ToolOutcome> {
     const d = await this.dinnerOf(input.dinner);
     if (!d) return { ok: false, text: "Unknown dinner ref." };
-    if (d.status !== "planned") return { ok: false, text: `That dinner is ${d.status}; only planned dinners can change.` };
+    if (d.status !== "planned" && d.status !== "cooked") return { ok: false, text: `That dinner is ${d.status}; only planned or cooked dinners can change.` };
     const patch: { recipeId?: string; sharedWithKids?: boolean; servings?: number } = {};
     if (input.recipe !== undefined && input.recipe !== null) {
       const r = this.recipeOf(input.recipe);

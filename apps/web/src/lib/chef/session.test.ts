@@ -133,6 +133,35 @@ describe("changing dinners", () => {
     expect((await session.addDinnerTool({ date: "2026-11-28", recipe: "r999" })).ok).toBe(false);
     expect((await session.addDinnerTool({ date: "2026-11-20", recipe: "r1" })).text).toContain("past");
   });
+
+  it("adds a missed meal to an earlier day this week as cooked", async () => {
+    const { store, session } = await withWeek();
+    const out = await session.addDinnerTool({ date: "2026-11-24", recipe: refOf(session, "tacos") });
+    expect(out.ok).toBe(true);
+    expect(out.text).toContain("cooked");
+    expect(live(store).find((d) => d.date === "2026-11-24")).toMatchObject({ recipeId: "tacos", status: "cooked" });
+    expect(session.changes.at(-1)).toBe("Added Tacos on Tuesday as cooked");
+    // Monday too, as planned when they say so.
+    expect((await session.addDinnerTool({ date: "2026-11-23", recipe: refOf(session, "curry"), cooked: false })).ok).toBe(true);
+    expect(live(store).find((d) => d.date === "2026-11-23")!.status).toBe("planned");
+  });
+
+  it("won't add a cooked meal ahead of today, or anything before this week", async () => {
+    const { session } = await withWeek();
+    expect((await session.addDinnerTool({ date: "2026-11-28", recipe: refOf(session, "tacos"), cooked: true })).ok).toBe(false);
+    expect((await session.addDinnerTool({ date: "2026-11-22", recipe: refOf(session, "tacos") })).text).toContain("before this week");
+  });
+
+  it("moves a dinner back to an earlier day this week, and fixes a cooked meal's recipe", async () => {
+    const { store, session } = await withWeek();
+    expect((await session.moveDinnerTool({ dinner: dinnerRef(session, store, "2026-11-26"), to_date: "2026-11-24" })).ok).toBe(true);
+    const tue = live(store).find((d) => d.date === "2026-11-24")!;
+    await store.updateDinner(tue.id, { status: "cooked" });
+    await session.stateText(true);
+    const out = await session.changeDinnerTool({ dinner: session.dinnerRefFor(tue.id), recipe: refOf(session, "tacos") });
+    expect(out.ok).toBe(true);
+    expect(store.dinnerList.find((d) => d.id === tue.id)).toMatchObject({ recipeId: "tacos", status: "cooked" });
+  });
 });
 
 describe("recipes and notes", () => {
