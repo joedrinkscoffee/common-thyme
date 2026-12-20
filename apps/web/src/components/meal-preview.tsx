@@ -196,6 +196,17 @@ export function MealPreview({ weeks, today }: { weeks: HomeWeek[]; today: string
     if (!dinner && d.open) d.close();
   }, [dinner]);
 
+  // With cacheComponents, leaving the Chef page (say, "Open full recipe") keeps it
+  // mounted but hidden, so an open modal would stay open off-screen and the
+  // html:has(dialog[open]) scroll lock would freeze the next page. Hiding runs
+  // effect cleanups, so close it here; coming Back re-runs the effect above.
+  useEffect(() => {
+    const d = ref.current;
+    return () => {
+      if (d?.open) d.close();
+    };
+  }, []);
+
   useEffect(() => {
     if (!dinner) return;
     let live = true;
