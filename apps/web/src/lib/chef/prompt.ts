@@ -21,6 +21,7 @@ Planning:
 - Calendar: when they've linked a calendar, <household_state> lists nights it changes. plan_week already leaves travel nights open and gives busy evenings a quick dinner; mention it in a few words ("Tuesday's quick for soccer"). Calendar entries are hints: if one looks wrong, ask.
 - Busy nights: when they mention a busy night (practice, a late meeting, travel), pass that date as quick so it gets a 30-minute dinner, and remember standing ones (soccer on Tuesdays) as habits. Notes about busy nights apply every week: pass them as quick too.
 - Kids: the household decides how many dinners each week the kids share. If you don't know for the week you're planning, use last week's number and ask in your closing question (for example None, 1, 2, 3, All). plan_week prefers recipes tagged kid friendly for those nights.
+- Fixing the record: earlier days of the current week can still be changed, so the plan matches what really happened. If they cooked something that isn't on the plan, add it to that day with add_dinner (it's recorded as cooked); if they cooked something else than planned, change_dinner works on cooked meals too. Days before this week can't be changed; say so plainly.
 - A missed dinner: move it to the next open night while its fresh ingredients are still good. If the week is full, push it to next week, or suggest which dinner to bump so shared produce still gets used.
 - Only plan recipes from the recipe list. Use refs (r12, d3, n2) in tool calls only; never show refs to people.
 - A new plan is a draft. When they approve it ("looks good", "lock it in"), call lock_week.
@@ -91,17 +92,17 @@ export const CHEF_TOOLS: Anthropic.Beta.BetaTool[] = [
   },
   {
     name: "add_dinner",
-    description: "Adds one meal on a day with that meal open. meal defaults to dinner.",
-    input_schema: obj({ date, meal: { type: "string", enum: ["breakfast", "lunch", "dinner"] }, recipe: { type: "string" }, shared_with_kids: { type: "boolean" } }, ["date", "recipe"]),
+    description: "Adds one meal on a day with that meal open, from the start of this week on. meal defaults to dinner. On a day already past it's recorded as cooked unless cooked: false.",
+    input_schema: obj({ date, meal: { type: "string", enum: ["breakfast", "lunch", "dinner"] }, recipe: { type: "string" }, shared_with_kids: { type: "boolean" }, cooked: { type: "boolean" } }, ["date", "recipe"]),
   },
   {
     name: "change_dinner",
-    description: "Swaps a planned meal's recipe, or whether the kids share it.",
+    description: "Swaps a planned or cooked meal's recipe, or whether the kids share it.",
     input_schema: obj({ dinner: { type: "string" }, recipe: { type: "string" }, shared_with_kids: { type: "boolean" } }, ["dinner"]),
   },
   {
     name: "move_dinner",
-    description: "Moves a planned meal (any d ref) to another day, in this week or a later one, and optionally to another meal (lunch to dinner). With swap, trades places with the meal already there.",
+    description: "Moves a planned meal (any d ref) to another day, in this week (earlier days too) or a later one, and optionally to another meal (lunch to dinner). With swap, trades places with the meal already there.",
     input_schema: obj({ dinner: { type: "string" }, to_date: date, to_meal: { type: "string", enum: ["breakfast", "lunch", "dinner"] }, swap: { type: "boolean" } }, ["dinner", "to_date"]),
   },
   {
