@@ -35,6 +35,8 @@ export type Brief = {
   paragraphs: Segment[][];
   /** One unmarked dinner to ask about; `later` is false when the week has no nights left. */
   checkIn: { dinnerId: string; title: string; when: string; later: boolean; waiting: number } | null;
+  /** The week whose grocery list the note links to, when shopping is what's next. */
+  grocery: string | null;
   suggestions: string[];
 };
 
@@ -91,11 +93,13 @@ export function buildBrief(opts: {
   const suggestions: string[] = [];
   const day = weekdayIndex(today); // 0 Monday … 6 Sunday
   const lateWeek = day >= 4;
+  let grocery: string | null = null;
 
   if (opts.recipeCount === 0) {
     return {
       paragraphs: [[greeting(opts.hour, opts.firstName), " Once there are some recipes in, I can plan your week. The fastest way in is your browser bookmarks: Add recipes takes a whole folder at once. Or paste me a link."]],
       checkIn: null,
+      grocery: null,
       suggestions: ["Add a recipe from a link"],
     };
   }
@@ -113,7 +117,13 @@ export function buildBrief(opts: {
     first.push("Nothing's planned for this week yet.");
     if (!lateWeek) suggestions.push("Plan the rest of this week");
   } else {
-    if (tonight) first.push("Tonight is ", { bold: tonight.title }, ". ");
+    // What's cooking next, so the note reads like a follow-up on the week, not a summary of it.
+    const after = upcoming.filter((d) => d !== tonight && d.meal === "dinner" && d.date > today).sort((a, b) => a.date.localeCompare(b.date))[0];
+    if (tonight && after) first.push("Tonight is ", { bold: tonight.title }, `, then `, { bold: after.title }, ` ${relativeDay(after.date, today)}. `);
+    else if (tonight) first.push("Tonight is ", { bold: tonight.title }, ". ");
+    else if (after) first.push("Next up is ", { bold: after.title }, ` ${relativeDay(after.date, today)}. `);
+    // Early in the week the shopping is still ahead: the list is one tap away.
+    if (day <= 2 && upcoming.length) grocery = thisWeek.weekStart;
     if (cooked > 0) first.push(`You've cooked ${cooked} of ${live.length} so far.`);
     else if (!tonight) first.push(`${live.length} ${live.length === 1 ? "dinner is" : "dinners are"} planned this week.`);
   }
@@ -139,7 +149,7 @@ export function buildBrief(opts: {
       suggestions.unshift("Plan next week");
     } else if (nextWeek.status === "approved") {
       paragraphs.push([`Next week is locked in: ${next.length} dinners. Your grocery list is ready when you are.`]);
-      suggestions.unshift("Make my grocery list");
+      grocery = nextWeek.weekStart;
     } else {
       const shared = sharedLeft(next);
       const holiday = holidayWeekName(nextWeek.weekStart);
@@ -156,5 +166,5 @@ export function buildBrief(opts: {
   }
   suggestions.push("Add a recipe from a link");
 
-  return { paragraphs, checkIn, suggestions: [...new Set(suggestions)].slice(0, 3) };
+  return { paragraphs, checkIn, grocery, suggestions: [...new Set(suggestions)].slice(0, 3) };
 }

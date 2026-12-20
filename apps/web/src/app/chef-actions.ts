@@ -6,6 +6,21 @@ import { createClient } from "@/lib/supabase/server";
 import { CHECK_IN_ACTIONS, type CheckInAction } from "@/lib/chef/check-in";
 import { performCheckIn } from "@/lib/chef/check-in-server";
 import { validTimeZone } from "@/lib/settings-shared";
+import { loadMessages } from "@/lib/chef/server";
+import type { HomeMessage } from "@/lib/chef/home";
+
+const EARLIER_PAGE = 20;
+
+/** Older Chef messages, for scrolling back: the page before `before` (a message's time), oldest first. */
+export async function loadEarlierMessages(before: string): Promise<{ ok: true; messages: HomeMessage[]; more: boolean } | { ok: false; error: string }> {
+  if (typeof before !== "string" || Number.isNaN(Date.parse(before))) return { ok: false, error: "Couldn't load that." };
+  const viewer = await getViewer();
+  if (viewer.kind !== "signed-in" || !viewer.household) return { ok: false, error: "Sign in first." };
+  const db = await createClient();
+  const rows = await loadMessages(db, viewer.household.id, { before: new Date(before).toISOString(), limit: EARLIER_PAGE + 1 });
+  const more = rows.length > EARLIER_PAGE;
+  return { ok: true, messages: more ? rows.slice(1) : rows, more };
+}
 
 type Outcome = { ok: boolean; error?: string };
 

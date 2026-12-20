@@ -38,6 +38,10 @@ function Home({
       <ChefChat
         brief={data.brief}
         initialMessages={data.messages}
+        hasEarlier={data.hasEarlier}
+        startShown={data.startShown}
+        earlierBefore={data.before}
+        sampleEarlier={data.earlier}
         connected={data.connected}
         firstName={data.firstName}
         statusLabel={statusLabel}

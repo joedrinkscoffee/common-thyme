@@ -7,6 +7,7 @@ import { buildHome, type ChefHomeData, type HomeMessage } from "./home";
 import type { Choice } from "./session";
 import { SupabaseChefStore } from "./supabase-store";
 import { ensureDrafts } from "./auto-draft";
+import { chatOpening, OPENING_LIMIT } from "./conversation";
 import { calendarNights, fetchCalendar, parseEvents, type CalendarNight } from "./calendar";
 
 export type HouseholdViewer = {
@@ -39,8 +40,8 @@ type MessageRow = {
   created_at: string;
 };
 
-/** The household's recent conversation, oldest first. */
-export async function loadMessages(db: SupabaseClient, householdId: string, opts: { since?: string; limit: number }): Promise<HomeMessage[]> {
+/** The household's saved messages, newest `limit` (before `before`, if given), returned oldest first. */
+export async function loadMessages(db: SupabaseClient, householdId: string, opts: { since?: string; before?: string; limit: number }): Promise<HomeMessage[]> {
   let q = db
     .from("chef_messages")
     .select("id, role, author_id, body, payload, created_at")
@@ -48,6 +49,7 @@ export async function loadMessages(db: SupabaseClient, householdId: string, opts
     .order("created_at", { ascending: false })
     .limit(opts.limit);
   if (opts.since) q = q.gte("created_at", opts.since);
+  if (opts.before) q = q.lt("created_at", opts.before);
   const { data } = await q;
   const rows = ((data ?? []) as MessageRow[]).reverse();
   const names = await firstNames(db, rows.map((r) => r.author_id));
@@ -155,16 +157,17 @@ export async function loadChefHome(viewer: HouseholdViewer): Promise<ChefHomeDat
   } catch (e) {
     console.error("chef auto-draft", e);
   }
-  // This week's conversation (from last Monday), up to 30 messages.
-  const since = `${addDays(weekStartOf(today), -1)}T00:00:00Z`;
-  const messages = await loadMessages(db, viewer.household.id, { since, limit: 30 });
+  // The conversation going on now; after a quiet stretch, a fresh start (earlier ones load on request).
+  const recent = await loadMessages(db, viewer.household.id, { limit: OPENING_LIMIT + 11 });
+  const more = recent.length > OPENING_LIMIT + 10;
+  const opening = chatOpening(more ? recent.slice(1) : recent, more);
   return buildHome({
     store,
     today,
     hour,
     firstName: viewer.firstName,
     connected: chefConnected(),
-    messages,
+    opening,
     photoUrls: (ids) => signedPhotoUrls(db, ids),
   });
 }

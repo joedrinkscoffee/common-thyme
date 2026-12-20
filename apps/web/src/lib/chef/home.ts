@@ -6,6 +6,7 @@ import { addDays, weekRangeLabel } from "./dates";
 import { buildBrief, homeWeekStarts, weekLabel, type Brief, type HomeDinner, type HomeWeek } from "./brief";
 import type { Choice } from "./session";
 import type { ChefStore } from "./store";
+import type { ChatOpening } from "./conversation";
 
 export type HomeMessage = {
   id: string;
@@ -31,7 +32,16 @@ export type ChefHomeData = {
   firstName: string | null;
   brief: Brief;
   weeks: HomeWeek[];
+  /** The conversation going on now; empty after a quiet stretch, so the page opens on Chef's note. */
   messages: HomeMessage[];
+  /** Saved messages older than the ones shown, loaded on request. */
+  hasEarlier: boolean;
+  /** Whether the first message shown starts the current conversation (no more of it to load). */
+  startShown: boolean;
+  /** Where loading earlier messages starts. */
+  before: string;
+  /** The sample page's earlier conversations, shown without a server. */
+  earlier?: HomeMessage[];
   today: string;
 };
 
@@ -41,7 +51,9 @@ export async function buildHome(opts: {
   hour: number;
   firstName: string | null;
   connected: boolean;
-  messages: HomeMessage[];
+  opening: ChatOpening;
+  /** The sample page's earlier conversations. */
+  earlier?: HomeMessage[];
   photoUrls: (recipeIds: string[]) => Promise<Map<string, string>>;
 }): Promise<ChefHomeData> {
   const { store, today } = opts;
@@ -94,5 +106,16 @@ export async function buildHome(opts: {
   const weeks = [thisWeek];
   if (nextWeek.dinners.length || brief.suggestions.includes("Plan next week")) weeks.push(nextWeek);
 
-  return { connected: opts.connected, firstName: opts.firstName, brief, weeks, messages: opts.messages, today };
+  return {
+    connected: opts.connected,
+    firstName: opts.firstName,
+    brief,
+    weeks,
+    messages: opts.opening.messages,
+    hasEarlier: opts.opening.hasEarlier,
+    startShown: opts.opening.startShown,
+    before: opts.opening.before,
+    earlier: opts.earlier,
+    today,
+  };
 }

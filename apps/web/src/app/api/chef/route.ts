@@ -7,6 +7,7 @@ import { runChef, type HistoryItem } from "@/lib/chef/agent";
 import { ChefSession, type Attachment } from "@/lib/chef/session";
 import { chefConnected, chefContext, loadCalendarNights, loadMessages, saveMessage } from "@/lib/chef/server";
 import type { ChefTurnResponse } from "@/lib/chef/home";
+import { currentConversation } from "@/lib/chef/conversation";
 
 // A Chef turn with several tool steps can take a while.
 export const maxDuration = 300;
@@ -52,7 +53,8 @@ export async function POST(request: Request) {
   ]);
   if ((count ?? 0) >= dailyLimit) return json({ ok: false, error: "That's a lot of chat for one day. Let's pick this up tomorrow." }, 429);
 
-  const earlier = await loadMessages(db, household.id, { limit: 16 });
+  // Chef hears the conversation on screen. After a quiet stretch that's a fresh start; its memory and the plan carry over.
+  const earlier = currentConversation(await loadMessages(db, household.id, { limit: 16 })).messages;
   const history: HistoryItem[] = earlier.map((m) => ({ role: m.role, author: m.author, body: m.body }));
   await saveMessage(db, household.id, { role: "user", authorId: viewer.userId, body: text || "(sent a photo)", payload: attachment ? { photo: true } : null });
 
