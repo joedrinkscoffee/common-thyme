@@ -191,6 +191,25 @@ html:has(dialog.meal-preview[open]) {
   }
 }
 
+/* The Chef chat box's mic while it listens (components/chef-chat.tsx). */
+.mic-live {
+  animation: mic-live 1.6s ease-out infinite;
+}
+@keyframes mic-live {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-tomato) 60%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 10px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mic-live {
+    animation: none;
+    box-shadow: 0 0 0 3px var(--color-tomato);
+  }
+}
+
 /* Produce sticker: the oval label you peel off fruit. Marks an ingredient that
    carries across more than one meal, everywhere it appears (components/produce-sticker.tsx). */
 .produce-sticker {

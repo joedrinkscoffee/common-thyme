@@ -10,7 +10,7 @@ export default function PrivacyPage() {
         Common <span className="text-tomato">Thyme</span>
       </Link>
       <h1 className="mt-8 font-display text-4xl font-extrabold leading-none tracking-tight">Privacy</h1>
-      <p className="mt-2 text-[13px] text-muted">Last updated November 22, 2026</p>
+      <p className="mt-2 text-[13px] text-muted">Last updated December 27, 2026</p>
 
       <h2 className="mt-8 font-display text-xl font-extrabold">What we collect</h2>
       <p>
@@ -26,7 +26,9 @@ export default function PrivacyPage() {
         Claude API to draft and adjust your week. With a linked calendar, that includes the titles and times of
         evening events and trips in the weeks being planned, nothing else from your calendar. Check-in emails
         (Thursday evening and Sunday morning, only when meals are still unmarked) are sent through Resend, which
-        receives your email address and the meal names. We don&apos;t sell your data, show ads, or share it with
+        receives your email address and the meal names. If you speak to Chef, your browser or phone turns your voice
+        into text, which may send the audio to its maker (such as Google or Apple). We never receive or store the
+        recording, only the text you send. We don&apos;t sell your data, show ads, or share it with
         anyone else.
       </p>
 

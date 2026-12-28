@@ -15,9 +15,12 @@ import { photoForClaude } from "@/lib/shrink-photo";
 import { AddRecipesCard, PartnerWelcome, useSetup } from "./chef-onboarding";
 import type { Onboarding } from "@/lib/onboarding-server";
 import { markWelcomed } from "@/app/onboarding-actions";
+import { addSpoken } from "@/lib/dictation";
+import { useDictation } from "./use-dictation";
 
 /** The chat box grows with the text up to this height (about 7 lines), then scrolls. */
 const INPUT_MAX_HEIGHT = 196;
+const INPUT_MAX_LENGTH = 4000;
 const NOT_CONNECTED = "I'm not hooked up yet, so I can't act on that. Once the Anthropic key is in, I'll change the week right here.";
 
 type Photo = { data: string; type: string; preview: string };
@@ -151,6 +154,43 @@ export function ChefChat({
   const [welcomeDone, setWelcomeDone] = useState(false);
   const welcome = onboarding?.kind === "welcome" && !welcomeDone ? onboarding.welcome : null;
 
+  const voice = useDictation();
+  const speaking = voice.state !== "idle";
+  const [keyboardHint, setKeyboardHint] = useState(false);
+
+  function tapMic() {
+    setError(null);
+    if (voice.mode === "keyboard") {
+      // Focusing inside the tap is what brings the phone's keyboard up.
+      inputRef.current?.focus();
+      setKeyboardHint(true);
+      return;
+    }
+    if (speaking) {
+      voice.stop();
+      return;
+    }
+    const before = draft;
+    voice.start((spoken) => setDraft(addSpoken(before, spoken, INPUT_MAX_LENGTH)));
+  }
+
+  const voiceNote =
+    voice.state === "starting"
+      ? "Turning on the microphone…"
+      : voice.state === "listening"
+        ? "Listening… tap the square when you're done."
+        : keyboardHint
+          ? "Tap the mic on your keyboard and start talking."
+          : voice.problem;
+
+  const placeholder = photo
+    ? "What's this? (optional)"
+    : settingUp
+      ? setup.placeholder
+      : welcome
+        ? "Tell Chef about you, like “I don't eat olives”"
+        : "Talk to Chef…"; // short enough for one line beside the mic on a phone
+
   // Grow the chat box to fit what's typed, up to INPUT_MAX_HEIGHT, then scroll inside it.
   useLayoutEffect(() => {
     const el = inputRef.current;
@@ -159,7 +199,8 @@ export function ChefChat({
     const height = Math.min(el.scrollHeight + 4, INPUT_MAX_HEIGHT); // + the 2px border on each side
     el.style.height = `${height}px`;
     el.style.overflowY = el.scrollHeight + 4 > INPUT_MAX_HEIGHT ? "auto" : "hidden";
-  }, [draft]);
+    if (speaking) el.scrollTop = el.scrollHeight; // keep the newest spoken words in view
+  }, [draft, speaking, placeholder, voice.mode]); // the last two change how an empty box wraps
 
   // Earlier messages, loaded on request above the current conversation.
   const [older, setOlder] = useState<HomeMessage[]>([]);
@@ -287,6 +328,8 @@ export function ChefChat({
   async function send(text: string, withPhoto: Photo | null = photo) {
     const clean = text.trim();
     if ((!clean && !withPhoto) || busy) return;
+    voice.cancel(); // late words must not land in the emptied box
+    setKeyboardHint(false);
     if (settingUp && setup.asking && clean && !withPhoto) {
       setDraft("");
       setup.typed(clean);
@@ -538,6 +581,9 @@ export function ChefChat({
             </button>
           </div>
         )}
+        <p role="status" className={voiceNote ? "m-0 mb-2 px-1 text-[13px] font-semibold text-muted" : "sr-only"}>
+          {voiceNote}
+        </p>
         <form
           className="flex items-end gap-2"
           onSubmit={(e) => {
@@ -575,25 +621,53 @@ export function ChefChat({
           <label htmlFor="chef-input" className="sr-only">
             Tell Chef what&apos;s going on
           </label>
-          <textarea
-            ref={inputRef}
-            id="chef-input"
-            rows={1}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              // Enter sends; Shift+Enter starts a new line. Leave Enter alone while an IME is composing.
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                e.currentTarget.form?.requestSubmit();
-              }
-            }}
-            enterKeyHint="send"
-            placeholder={photo ? "What's this? (optional)" : settingUp ? setup.placeholder : welcome ? "Tell Chef about you, like “I don't eat olives”" : "Tell Chef what's going on this week…"}
-            maxLength={4000}
-            style={{ maxHeight: INPUT_MAX_HEIGHT }}
-            className="block min-h-[52px] min-w-0 flex-1 resize-none overflow-y-hidden rounded-[26px] border-2 border-crust bg-paper px-5 py-3 text-base leading-6 focus:border-ink"
-          />
+          <div className="relative flex min-w-0 flex-1">
+            <textarea
+              ref={inputRef}
+              id="chef-input"
+              rows={1}
+              value={draft}
+              onChange={(e) => {
+                if (speaking || voice.problem) voice.cancel(); // typing takes over from speaking
+                setKeyboardHint(false);
+                setDraft(e.target.value);
+              }}
+              onBlur={() => setKeyboardHint(false)}
+              onKeyDown={(e) => {
+                // Enter sends; Shift+Enter starts a new line. Leave Enter alone while an IME is composing.
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
+                }
+              }}
+              enterKeyHint="send"
+              placeholder={placeholder}
+              maxLength={INPUT_MAX_LENGTH}
+              style={{ maxHeight: INPUT_MAX_HEIGHT }}
+              className={`block min-h-[52px] min-w-0 flex-1 resize-none overflow-y-hidden rounded-[26px] border-2 bg-paper py-3 pl-4 text-base leading-6 focus:border-ink sm:pl-5 ${voice.mode === "none" ? "pr-4 sm:pr-5" : "pr-12"} ${speaking ? "border-ink" : "border-crust"}`}
+            />
+            {voice.mode !== "none" && (
+              <button
+                type="button"
+                aria-label={speaking ? "Stop listening" : "Speak to Chef"}
+                title={speaking ? "Stop listening" : "Speak to Chef"}
+                disabled={busy || voice.state === "finishing"}
+                onClick={tapMic}
+                className={`absolute bottom-1 right-1 flex h-11 w-11 items-center justify-center rounded-full transition-colors disabled:opacity-60 ${voice.state === "listening" ? "mic-live bg-ink text-cream" : speaking ? "bg-sand" : "hover:bg-lemon"}`}
+              >
+                {speaking ? (
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+                    <rect width="14" height="14" rx="3" />
+                  </svg>
+                ) : (
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="9" y="3" width="6" height="11" rx="3" />
+                    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+                  </svg>
+                )}
+              </button>
+            )}
+          </div>
           <button
             type="submit"
             aria-label="Send"
