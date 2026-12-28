@@ -34,11 +34,15 @@
 
 @layer base {
   html {
+    --safe-y: calc(env(safe-area-inset-top) + env(safe-area-inset-bottom));
     background: var(--color-cream);
     color: var(--color-ink);
   }
 
+  /* Clear of the notch and the home bar when opened from a phone's home screen. All 0 elsewhere.
+     Anything position: fixed has to add its own. */
   body {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     font-family: var(--font-sans);
   }
 

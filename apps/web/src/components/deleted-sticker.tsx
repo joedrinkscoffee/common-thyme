@@ -21,7 +21,7 @@ export function DeletedSticker({ id, title }: { id: string; title: string }) {
 
   if (!visible) return null;
   return (
-    <div className="fixed inset-x-0 bottom-5 z-30 flex justify-center px-4">
+    <div className="fixed inset-x-0 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-30 flex justify-center px-4">
       <div role="status" className="flex -rotate-1 flex-wrap items-center gap-3 rounded-2xl border-2 border-ink bg-lemon px-4 py-2.5 shadow-pop">
         <span className="font-semibold">
           Deleted &ldquo;{title}&rdquo;.

@@ -415,7 +415,7 @@ export function ChefChat({
   return (
     <section
       aria-label="Chat with Chef"
-      className="flex min-w-0 max-w-[720px] flex-[999_1_600px] flex-col overflow-hidden rounded-[28px] border-2 border-crust bg-paper h-[calc(100dvh-9.5rem)] min-h-[480px] sm:h-[calc(100dvh-7rem)] lg:sticky lg:top-4 lg:h-[calc(100dvh-6.5rem)]"
+      className="flex min-w-0 max-w-[720px] flex-[999_1_600px] flex-col overflow-hidden rounded-[28px] border-2 border-crust bg-paper h-[calc(100dvh-9.5rem-var(--safe-y))] min-h-[480px] sm:h-[calc(100dvh-7rem-var(--safe-y))] lg:sticky lg:top-4 lg:h-[calc(100dvh-6.5rem-var(--safe-y))]"
     >
       <header className="flex flex-none items-center gap-3 border-b-2 border-line px-5 py-4 sm:px-6">
         <ChefAvatar size={44} />
