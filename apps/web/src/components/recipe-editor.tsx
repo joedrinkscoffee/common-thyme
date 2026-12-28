@@ -639,7 +639,7 @@ export function RecipeEditor({
       </div>
 
       {/* Save bar */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t-2 border-ink bg-cream/95 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t-2 border-ink bg-cream/95 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur">
         <div className="mx-auto flex w-full max-w-[1240px] flex-wrap items-center justify-end gap-3 px-4 py-3 sm:px-6">
           <p role="status" className="m-0 mr-auto text-sm font-semibold">
             {banner ? (

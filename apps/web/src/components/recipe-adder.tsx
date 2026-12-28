@@ -397,7 +397,7 @@ export function RecipeAdder() {
         </p>
       )}
 
-      <div className="sticky bottom-3 z-10">
+      <div className="sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-10">
         <button
           type="button"
           onClick={start}

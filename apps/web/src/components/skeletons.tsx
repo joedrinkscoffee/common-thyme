@@ -50,7 +50,7 @@ function BubbleBone({ widths }: { widths: number[] }) {
 export function ChefHomeSkeleton() {
   return (
     <Loading label="Chef is getting your week…" className="mx-auto flex w-full max-w-[1240px] flex-1 flex-wrap items-start gap-8 px-4 pb-6 sm:px-6">
-      <section className="flex min-w-0 max-w-[720px] flex-[999_1_600px] flex-col overflow-hidden rounded-[28px] border-2 border-ink bg-paper h-[calc(100dvh-9.5rem)] min-h-[480px] sm:h-[calc(100dvh-7rem)] lg:sticky lg:top-4 lg:h-[calc(100dvh-6.5rem)]">
+      <section className="flex min-w-0 max-w-[720px] flex-[999_1_600px] flex-col overflow-hidden rounded-[28px] border-2 border-ink bg-paper h-[calc(100dvh-9.5rem-var(--safe-y))] min-h-[480px] sm:h-[calc(100dvh-7rem-var(--safe-y))] lg:sticky lg:top-4 lg:h-[calc(100dvh-6.5rem-var(--safe-y))]">
         <header className="flex flex-none items-center gap-3 border-b-2 border-line px-5 py-4 sm:px-6">
           <ChefAvatar size={44} />
           <div className="flex flex-col gap-1.5">

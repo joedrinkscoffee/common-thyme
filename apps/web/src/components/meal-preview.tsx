@@ -271,7 +271,7 @@ export function MealPreview({ weeks, today }: { weeks: HomeWeek[]; today: string
               ) : (
                 <DishPlaceholder seed={dinner.recipeId} />
               )}
-              <div className="absolute left-3 top-3 flex gap-1.5">
+              <div className="absolute left-3 top-[calc(0.75rem+env(safe-area-inset-top))] flex gap-1.5">
                 <span className={`rounded-full px-2.5 py-1 text-[12px] font-bold ${dayLabel(dinner, today) === "Tonight" ? "bg-tomato text-white" : "bg-ink text-cream"}`}>
                   {dayLabel(dinner, today).toUpperCase()}
                 </span>
@@ -284,7 +284,7 @@ export function MealPreview({ weeks, today }: { weeks: HomeWeek[]; today: string
                 type="button"
                 onClick={closeMeal}
                 aria-label="Close preview"
-                className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full border-2 border-ink bg-paper text-xl font-bold leading-none text-ink transition-[background-color,translate,box-shadow] hover:-translate-x-px hover:-translate-y-px hover:bg-lemon hover:shadow-pop-sm motion-reduce:transition-none"
+                className="absolute right-[calc(0.75rem+env(safe-area-inset-right))] top-[calc(0.75rem+env(safe-area-inset-top))] flex h-10 w-10 items-center justify-center rounded-full border-2 border-ink bg-paper text-xl font-bold leading-none text-ink transition-[background-color,translate,box-shadow] hover:-translate-x-px hover:-translate-y-px hover:bg-lemon hover:shadow-pop-sm motion-reduce:transition-none"
               >
                 ×
               </button>
